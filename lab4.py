@@ -1,5 +1,9 @@
 # Вариант 10
 import numpy as np
+import json
+import os
+from dotenv import load_dotenv
+from openai import OpenAI
 
 
 def cosine_similarity(a, b):
@@ -7,12 +11,12 @@ def cosine_similarity(a, b):
     b = np.asarray(b, dtype=float)
     if a.ndim != 1 or a.shape != b.shape:
         raise ValueError("Нужны одномерные векторы одинаковой длины")
-    
+
     norm_a = np.linalg.norm(a)
     norm_b = np.linalg.norm(b)
     if norm_a == 0 or norm_b == 0:
         raise ValueError("Сходство с нулевым вектором не определено")
-    
+
     return float(np.dot(a, b) / (norm_a * norm_b))
 
 def vector_dists(a, b):
@@ -23,15 +27,28 @@ def vector_dists(a, b):
     cos_dist = 1 - cos_sim
     euclid_dist = round(np.linalg.norm(a - b), 3)
 
-    return {'cos_sim': cos_sim, 'cos_dist': cos_dist, 'euclid_dist': euclid_dist}
+    return cos_sim, cos_dist, euclid_dist
+
+def embed(texts):
+    response = client.embeddings.create(
+        model=os.environ["EMBEDDING_MODEL"],
+        input=texts,
+        encoding_format="float"
+    )
+    items = sorted(response.data, key=lambda item: item.index)
+    return [item.embedding for item in items]
 
 inp_vec = [[1, 0, 1], [2, 0, 2], [1, -1, 0]]
+
+with open("task1_vectors.json", "w", encoding="utf-8") as f:
+    json.dump([v for v in inp_vec], f, ensure_ascii=False, indent=2)
+
 vectors = []
 
 for i in range(len(inp_vec)):
     vector = {}
     vec = np.array(inp_vec[i], dtype=float)
-    
+
     vector[f'Вектор {i+1}'] = inp_vec[i]
     vector['размерность'] = len(vec)
     vector['модуль'] = round(np.linalg.norm(vec), 3)
@@ -42,16 +59,72 @@ for i in range(len(inp_vec)):
 
 print()
 
-vec12 = vector_dists(inp_vec[0], inp_vec[1])
+sim12, dist12, eucl12 = vector_dists(inp_vec[0], inp_vec[1])
 print('Векторы 1 и 2:')
-print(' Косинусное сходство:', vec12['cos_sim'])
-print(' Косинусное расстояние:', vec12['cos_dist'])
-print(' Евклидово расстояние:',vec12['euclid_dist'])
+print(' Косинусное сходство:', sim12)
+print(' Косинусное расстояние:', dist12)
+print(' Евклидово расстояние:', eucl12)
 
-vec13 = vector_dists(inp_vec[0], inp_vec[2])
+sim13, dist13, eucl13  = vector_dists(inp_vec[0], inp_vec[2])
 print('Векторы 1 и 3:')
-print(' Косинусное сходство:', vec13['cos_sim'])
-print(' Косинусное расстояние:', vec13['cos_dist'])
-print(' Евклидово расстояние:',vec13['euclid_dist'])
+print(' Косинусное сходство:', sim13)
+print(' Косинусное расстояние:', dist13)
+print(' Евклидово расстояние:', eucl13)
 
 
+cos_winner = 2 if sim12 > sim13 else 3 if sim13 > sim12 else "оба"
+eucl_winner = 2 if eucl12 < eucl13 else 3 if eucl13 < eucl12 else "оба"
+
+if cos_winner == "оба":
+    print("Ближе по косинусной мере: оба вектора (результаты совпадают)")
+else:
+    print(f"Ближе по косинусной мере: вектор {cos_winner}")
+
+if eucl_winner == "оба":
+    print("Ближе по евклидову расстоянию: оба вектора (результаты совпадают)")
+else:
+    print(f"Ближе по евклидову расстоянию: вектор {eucl_winner}")
+
+
+'''
+1. Сколько координат в каждом учебном векторе?
+    3
+2. Как связаны косинусное сходство и косинусное расстояние?
+    расстояние = 1 - сходство
+3. Совпали ли ближайшие векторы по двум мерам? Почему результаты могут различаться?
+    По косинусу ближе вектор 2, по евклидову расстоянию ближе вектор 3
+    Результаты различаются потому, что косинус измеряет только угол
+    (направление) и не учитывает длину вектора. Евклидово расстояние учитывает
+    и направление, и длину, поэтому ближайшим оказывается вектор 3.
+'''
+
+#Task 2
+
+load_dotenv()
+client = OpenAI(
+    api_key=os.environ["LLM_API_KEY"],
+    base_url=os.environ["LLM_BASE_URL"],
+
+)
+
+phrases = [
+    'Занятие проходит в аудитории 12',
+    'Аудитория занятия — номер 12',
+    'Занятие не проходит в аудитории 12',
+]
+vectors = embed(phrases)
+vectors_np = [np.asarray(v, dtype=float) for v in vectors]
+
+for i, (phrase, vec) in enumerate(zip(phrases, vectors_np), start=1):
+    print(f"Фраза {i}: {phrase}")
+    print(f"Размерность: {len(vec)}")
+    print(f"Первые три координаты: {np.round(vec[:3], 3).tolist()}")
+    print(f"Модуль вектора {i}: {np.linalg.norm(vec):.3f}")
+    print()
+
+records = [
+    {"text": text, "embedding": vec.tolist()}
+    for text, vec in zip(phrases, vectors_np)
+]
+with open("task2_vectors.json", "w", encoding="utf-8") as file:
+    json.dump(records, file, ensure_ascii=False, indent=2)
