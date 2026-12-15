@@ -38,7 +38,7 @@ def embed(texts):
     items = sorted(response.data, key=lambda item: item.index)
     return [item.embedding for item in items]
 
-inp_vec = [[1, 0, 1], [2, 0, 2], [1, -1, 0]]
+inp_vec = [[0, 2, 2], [0, 4, 4], [-1, 2, 1]]
 
 with open("task1_vectors.json", "w", encoding="utf-8") as f:
     json.dump([v for v in inp_vec], f, ensure_ascii=False, indent=2)
@@ -108,9 +108,9 @@ client = OpenAI(
 )
 
 phrases = [
-    'Занятие проходит в аудитории 12',
-    'Аудитория занятия — номер 12',
-    'Занятие не проходит в аудитории 12',
+    'Поезд прибывает утром',
+    'Прибытие поезда ожидается утром',
+    'Поезд отправляется утром'
 ]
 vectors = embed(phrases)
 vectors_np = [np.asarray(v, dtype=float) for v in vectors]
@@ -141,3 +141,24 @@ for i in range(1, len(phrases)):
 
 
 print(f'Ближайшая фраза: {max(cos_sims)}')
+
+#Task 4
+request = 'Как узнать номер своего вагона в поезде?'
+texts = ['Номер вагона указан в железнодорожном билете рядом с номером места. При посадке его также можно сверить с обозначением на вагоне и спросить проводника. На платформе номера могут располагаться в разном порядке в зависимости от состава. Проводник проверит билет перед посадкой.',
+         'Вагонами в разговорной речи иногда называют большое количество чего-либо: например, вагон идей. Это выражение не подскажет номер пассажирского вагона в билете. Фраза подчёркивает, что предложений очень много. В деловом тексте вместо неё можно указать точное количество.',
+         'В саду поливают молодые деревья. После полива сотрудники отмечают дату в журнале ухода. Особенно внимательно следят за саженцами в жаркие дни. Записи помогают распределить работу садовников на неделю.'
+]
+
+print(f'Запрос: {request}')
+req_emb = embed(request)
+texts_emb = embed(texts)
+
+cos_sims = {}
+for i in range(len(texts)):
+    cos_sim = cosine_similarity(req_emb, texts_emb[i])
+    cos_sims[texts[i]] = cos_sim
+
+cos_sims = sorted(cos_sims)
+for i in cos_sims:
+    print((f'{i+1}. Сходство: {cos_sim} — {texts[i]}'))
+
