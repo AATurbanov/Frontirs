@@ -128,3 +128,16 @@ records = [
 ]
 with open("task2_vectors.json", "w", encoding="utf-8") as file:
     json.dump(records, file, ensure_ascii=False, indent=2)
+
+#Task 3
+print(f'Исходная фраза: {phrases[0]}')
+cos_sims = {}
+for i in range(1, len(phrases)):
+    print(f'Фраза {i}: {phrases[i]}')
+    cos_sim = cosine_similarity(vectors[0], vectors[i])
+    cos_sims[phrases[i]] = cos_sim
+    print(f'Косинусное сходство: {cos_sim:.3f}')
+    print(f'Косинусное расстояние: {1 - cos_sim:.3f}\n')
+
+
+print(f'Ближайшая фраза: {max(cos_sims)}')
